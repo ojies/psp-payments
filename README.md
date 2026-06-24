@@ -1,4 +1,4 @@
-# fiat-payments
+# PSP Payments
 
 A Bitcoin → fiat payout service. A BTC holder pays a local recipient in their domestic
 currency (naira at launch) to a bank account. BTC is locked in a programmable **WASM
