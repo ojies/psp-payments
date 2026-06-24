@@ -14,7 +14,7 @@
  * -----------------
  *  - **No floats for money.** All amounts are integer minor units (bigint); all rates are
  *    fixed-point decimal strings. IEEE floats are forbidden anywhere a cent/sat matters.
- *  - **Quotes are signed and short-lived.** A quote binds a rate for ~30–120s; the contract
+ *  - **Quotes are signed and short-lived.** A quote binds a rate for ~30-120s; the contract
  *    later holds the Service to it (it becomes the order's `rate_quote`, DESIGN §5.2).
  *  - **Fail closed.** If feeds disagree, go stale, or a hedge/PSP venue is down, the circuit
  *    breaker halts quoting. Never quote a rate you can't both source NGN at and hedge.
