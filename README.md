@@ -27,7 +27,10 @@ paid out - and if anything stalls, her timelock refund needs no one's cooperatio
 - [`docs/contract-evaluation.md`](./docs/contract-evaluation.md) - the `evaluate` predicate, signed-settlement input, and how `Release` becomes a Bitcoin spend.
 - [`docs/pricing-hedging.md`](./docs/pricing-hedging.md) - rate sourcing, hedging, treasury, spread (design); interface in [`src/pricing/pricing-hedging.ts`](./src/pricing/pricing-hedging.ts).
 - [`docs/glossary.md`](./docs/glossary.md) - WASM VM / Taproot / FROST / NIP terminology.
+- [`docs/compliance.md`](./docs/compliance.md) - Nigerian regulatory landscape, licensing paths, AML/data, and grey areas.
+- [`docs/open-questions.md`](./docs/open-questions.md) - design decisions still to be made.
 - [`ISSUES.md`](./ISSUES.md) - open architectural/economic issues from design review.
+- [`ROADMAP.md`](./ROADMAP.md) - v0.1 to v0.3 plan.
 
 ## Trust model in one line
 

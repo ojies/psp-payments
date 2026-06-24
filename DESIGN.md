@@ -229,8 +229,8 @@ sequenceDiagram
     Bank-->>Emeka: 7. Naira credited
     Bank-->>Service: 8. payment_id + receipt (HMAC/API, not trusted as proof)
     Service->>VM: 9. Submit payment_id (encrypted to Cosigner)
-    VM->>Bank: 10. Cosigner queries the PSP itself (own credentials): status, amount, recipient
-    VM->>VM: 11. Cosigner signs confirmation; evaluate(order, msg, now) -> Release
+    VM->>Bank: 10. Cosigner queries the PSP itself (own credentials) for status, amount, recipient
+    VM->>VM: 11. Cosigner signs confirmation, evaluate returns Release
     VM->>Service: 12. Cosigner + Fiat Service co-sign the release leaf (MuSig2)
     VM-->>Service: 13. BTC released to Service (release-leaf spend confirms)
     Service-->>Alice: 14. Receipt: payout complete + execution result + txid
@@ -318,18 +318,11 @@ verifiable-execution roadmap (§5.4).
 
 ## 10. Compliance (Nigeria)
 
-Real and load-bearing for this product:
-- **KYC/AML**: Sender and recipient identity/verification, sanctions screening,
-  transaction limits, source-of-funds for larger amounts.
-- **CBN regulatory posture** toward crypto and VASPs evolves frequently - confirm current
-  licensing requirements (PSP / IMTO / VASP) and bank-partner appetite before launch. The
-  naira payout leg almost certainly requires a licensed local partner / PSP.
-- **Travel rule** considerations on the BTC side.
-- **Record-keeping**: the rail-signed settlement messages + signed contract-execution
-  records double as an audit trail.
+Compliance is a hard launch dependency, not an afterthought. The regulatory landscape
+(CBN / SEC licensing, AML/CFT, data protection), legitimate entry paths, and grey areas
+are covered in [`docs/compliance.md`](docs/compliance.md).
 
-> ⚠️ This section needs review by counsel with Nigerian fintech expertise. Treat the
-> bank/PSP relationship and licensing as a hard launch dependency, not an afterthought.
+> ⚠️ Needs review by counsel with Nigerian fintech expertise.
 
 ---
 
@@ -365,29 +358,11 @@ Real and load-bearing for this product:
 
 ## 12. Open Questions
 
-1. Cosigner: who runs it; is it internally `t-of-n`; how independent from the Service?
-   Same org as the Service is the weak case - keep it independent/diverse.
-2. Settlement authenticity (the fiat-leg linchpin): which NGN rail/PSP, and can it provide
-   a **public-key-signed** receipt - versus only an HMAC webhook to the Service, which the
-   Service could forge? If not, does the **independent Cosigner** get its own rail/NIBSS
-   access to confirm the credit on the receiving side (§4)?
-3. VM implementation: Arch-style network vs. BitVM-style fraud proofs vs. bespoke
-   FROST + `wasmtime` set (§8).
-4. Verifiable execution / fraud proofs (§5.4) - v0.1 threshold-only, or sooner?
-5. Refund timelock `T` value, given bank settlement SLAs and dispute windows.
-6. How is the BTC/NGN rate sourced and how is price risk hedged?
-7. Contract bytecode governance: fixed audited template, or general programmability with
-   per-order consent?
+Moved to [`docs/open-questions.md`](docs/open-questions.md). Problems found in review are in
+[`ISSUES.md`](ISSUES.md).
 
 ---
 
 ## 13. Roadmap
 
-- **v0.1** - Single-hop BTC→NGN; WASM escrow on a Taproot UTXO/VTXO; three-signer
-  multisig (User / Service / Cosigner), Cosigner optionally an internal FROST set; fixed
-  audited contract template; cooperative + timelock refund. Internal testnet + sandbox
-  rail.
-- **v0.2** - Verifiable execution / fraud proofs (toward 1-of-`n` honest); decentralized
-  / internally-threshold Cosigner; multi-rail settlement confirmation; hedging.
-- **v0.3** - Additional fiat corridors; reverse direction (NGN→BTC); richer contract
-  templates.
+Moved to [`ROADMAP.md`](ROADMAP.md).
