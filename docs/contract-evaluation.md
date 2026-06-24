@@ -2,8 +2,8 @@
 
 The Cosigner does **not** attest; it **runs the WASM escrow contract**. This document
 specifies the order commitment, the deterministic `evaluate` predicate the contract
-runs, the rail-signed settlement input it consumes, and how the signers turn a
-`Release` decision into a Bitcoin spend. See [`DESIGN.md §4–5`](../DESIGN.md#4-trust-model).
+runs, the authenticated settlement input it consumes, and how the signers turn a
+`Release` decision into a Bitcoin spend. See [`DESIGN.md §4-5`](../DESIGN.md#4-trust-model).
 
 ## 1. Order commitment
 
@@ -15,7 +15,7 @@ committed, so the Cosigner can only ever act on exactly what Alice agreed to:
   "order_id":       "uuid-v4, single use",
   "amount_btc":     "satoshis locked in the Taproot UTXO/VTXO",
   "amount_ngn":     "exact naira to be paid out",
-  "recipient_hash": "SHA256(bank_code || account_number || normalize(account_name))",
+  "recipient_hash": "HMAC-SHA256(salt, bank_code || account_number || normalize(account_name))",
   "rate_quote":     { "btc_ngn": 0, "quoted_at": "ISO-8601", "expires_at": "ISO-8601" },
   "output_ref":     "Taproot UTXO/VTXO outpoint holding the BTC",
   "expiry":         "deadline after which evaluate() rejects (≤ refund timelock T)"
@@ -26,13 +26,16 @@ committed, so the Cosigner can only ever act on exactly what Alice agreed to:
 Taproot UTXO/VTXO (tapleaf / signing message). The Cosigner refuses to run any
 contract+order whose recomputed `commitment` doesn't match the funded output.
 
-> `recipient_hash` — never put raw bank details anywhere public. Hash the verified,
-> name-enquiry-normalized account name so a substituted recipient fails the check.
+> `recipient_hash` is an **HMAC under a per-order secret `salt`** (shared only among
+> Alice, the Service, and the Cosigner - never published). A bare `SHA256` of bank details
+> is brute-forceable (10-digit NUBAN + ~30 banks + a guessable name ≈ 10¹¹ preimages), so
+> a public commitment would leak the recipient; the salt closes that. The Cosigner uses
+> the salt to recompute the hash from the account the PSP actually credited. (ISSUES.md #6.)
 
 ## 2. The `evaluate` predicate (deterministic, in-VM)
 
 This is the entire decision. It is pure: no network, no self-clock (time is an input),
-no randomness — so any verifier re-running it reaches the same result.
+no randomness - so any verifier re-running it reaches the same result.
 
 ```rust
 fn evaluate(order: Order, msg: SignedSettlement, now: Timestamp) -> Decision {
@@ -46,17 +49,22 @@ fn evaluate(order: Order, msg: SignedSettlement, now: Timestamp) -> Decision {
 
     Decision::Release { to: SERVICE }
     // A rail-signed Status::Failed (or a Service+Alice co-signed cancel) instead yields
-    // Decision::Refund { to: ALICE } — the cooperative early-unwind branch.
+    // Decision::Refund { to: ALICE } - the cooperative early-unwind branch.
 }
 ```
 
-Any failed `require` ⇒ no `Release` ⇒ no threshold signature is produced ⇒ the BTC stays
-locked until Alice's timelock refund. There is no path to release without a
-rail-signed `Settled` message matching all committed fields.
+Any failed `require` ⇒ no `Release` ⇒ the Cosigner won't co-sign the release leaf ⇒ the
+BTC stays locked until Alice's timelock refund. There is no path to release without an
+authenticated `Settled` message matching all committed fields.
+
+> **Clock caveat (#7).** `now` (require #7) is supplied by whoever runs the VM - the
+> Cosigner - so the `expiry` check is *advisory*, not consensus-enforced. Only the refund
+> leaf's `OP_CSV` is trustless time. Keep `T` ≫ settlement + execution latency and treat
+> `expiry` as a Cosigner-honesty assumption (ISSUES.md #7).
 
 ## 3. The authenticated settlement message (the input)
 
-The settlement fact must be authenticated by a key the **Service does not control** —
+The settlement fact must be authenticated by a key the **Service does not control** -
 verified in-VM at `require #1`. This is the authenticity anchor for the fiat leg.
 `RAIL_PUBKEY` below denotes that verifying key.
 
@@ -75,13 +83,13 @@ verified in-VM at `require #1`. This is the authenticity anchor for the fiat leg
 ```
 
 - **The PSP is the Service's own provider**, and most PSPs authenticate webhooks with an
-  **HMAC secret the Service holds** — which the Service could forge. That does **not**
+  **HMAC secret the Service holds** - which the Service could forge. That does **not**
   satisfy `require #1`. Make `RAIL_PUBKEY` one of:
   - a rail/PSP (or NIBSS / receiving-bank) **public key** that signs the receipt directly
-    — ideal, needs rail support; or
+    - ideal, needs rail support; or
   - the **independent Cosigner's** key, where the Cosigner fetches the settlement via its
     *own* rail/NIBSS access, verifies the credit against committed terms, and signs the
-    result. Still deterministic — it checks an authoritative record, not its opinion.
+    result. Still deterministic - it checks an authoritative record, not its opinion.
   A Service-relayed HMAC webhook alone is insufficient (see `DESIGN.md §4`, `§12 Q2`).
 - For higher-value orders, require **multiple independent signatures** (change
   `require #1` to an `m-of-k` check over distinct `RAIL_PUBKEY`s).
@@ -105,30 +113,30 @@ The practical model when the PSP can't public-key-sign receipts:
    expiry, §2). The network step is host-side (non-deterministic); the *decision* stays a
    pure, reproducible function of the signed confirmation.
 
-The Service only ever supplies a `payment_id` to look up — never the proof of settlement
+The Service only ever supplies a `payment_id` to look up - never the proof of settlement
 itself. Trust therefore rests on the Cosigner being independent and querying the PSP
-honestly with its own access (federate it for strength — `DESIGN.md §4`).
+honestly with its own access (federate it for strength - `DESIGN.md §4`).
 
 ## 4. From `Release` to a Bitcoin spend (the signers)
 
-The escrow UTXO/VTXO is a Taproot multisig among three signers — **User**,
-**Fiat Service**, **Cosigner** — with a leaf per outcome (`DESIGN.md §5.1`).
+The escrow UTXO/VTXO is a Taproot multisig among three signers - **User**,
+**Fiat Service**, **Cosigner** - with a leaf per outcome (`DESIGN.md §5.1`).
 
 1. The Service submits the signed settlement message to the Cosigner.
 2. The Cosigner recomputes `commitment`, runs `evaluate(...)`, and obtains `Release`
-   (or not) — deterministically. (If the Cosigner is run as an internal `t-of-n` set,
+   (or not) - deterministically. (If the Cosigner is run as an internal `t-of-n` set,
    each member does this independently and they jointly produce the Cosigner signature.)
 3. On `Release`, the **Cosigner and the Fiat Service co-sign the release leaf**
    (`MuSig2`), paying the Service. The Cosigner only signs a spend that (a) follows from
-   `Release` and (b) pays the Service — so neither party can redirect funds, and the
+   `Release` and (b) pays the Service - so neither party can redirect funds, and the
    Service cannot sign alone.
 4. The signed transaction moves the BTC to the Service. Replay guard: the `order_id` is
    marked released; a second settlement for it evaluates to non-`Release`.
 
 No single signer can move funds: release needs **Cosigner + Service**, the Cosigner
 signs only on a deterministic `Release` to the Service, and the User holds an independent
-timelock refund. Theft would require **Cosigner + Service collusion** *and* — since
-`evaluate` checks a signed message — a forged rail signature. v0.2 fraud proofs
+timelock refund. Theft would require **Cosigner + Service collusion** *and* - since
+`evaluate` checks a signed message - a forged rail signature. v0.2 fraud proofs
 (`DESIGN.md §5.4`) and an internal `t-of-n` Cosigner reduce this further.
 
 ## 5. Audit trail
@@ -136,4 +144,4 @@ timelock refund. Theft would require **Cosigner + Service collusion** *and* — 
 Retain, per order: the committed `{bytecode, order}`, the rail-signed settlement
 message, each executor's `evaluate` result, and the final txid. Because `evaluate` is
 deterministic and the inputs are signed, the decision is **independently reproducible**
-and non-repudiable — this doubles as the compliance record (`DESIGN.md §10`).
+and non-repudiable - this doubles as the compliance record (`DESIGN.md §10`).

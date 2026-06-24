@@ -1,5 +1,5 @@
 /**
- * Pricing & Hedging Engine — interface draft (v0.1)
+ * Pricing & Hedging Engine - interface draft (v0.1)
  * =================================================
  *
  * Implements DESIGN.md §9 ("Service Operations, Pricing & Hedging"). This module is the
@@ -80,13 +80,13 @@ export interface PriceFeed {
 
 export interface AggregatedRate {
   pair: CurrencyPair;
-  /** Median across surviving sources — the value used for pricing. */
+  /** Median across surviving sources - the value used for pricing. */
   median: Decimal;
   /** Ticks that contributed after outlier + staleness rejection. */
   samples: PriceTick[];
   /** Ticks dropped as outliers or stale (kept for audit). */
   rejected: PriceTick[];
-  /** Dispersion of survivors (e.g. MAD) in bps — feeds the circuit breaker. */
+  /** Dispersion of survivors (e.g. MAD) in bps - feeds the circuit breaker. */
   dispersionBps: Bps;
   asOf: UnixMillis;
 }
@@ -94,7 +94,7 @@ export interface AggregatedRate {
 /**
  * Combines per-pair feeds into a robust median. For BTC/NGN it composes
  * BTC/USD (liquid spot venues) × USD/NGN (the rate the Service can ACTUALLY source
- * or holds naira at — not a headline rate it can't transact), per DESIGN §9.1.
+ * or holds naira at - not a headline rate it can't transact), per DESIGN §9.1.
  */
 export interface RateAggregator {
   aggregate(pair: CurrencyPair): Promise<AggregatedRate>;
@@ -143,7 +143,7 @@ export interface QuoteRequest {
   /** Provide exactly one of sendBtc / payoutNgn. */
   sendBtc?: Satoshis;
   payoutNgn?: Kobo;
-  /** Binds the verified recipient — SHA256(bank_code||account_number||normalized_name). */
+  /** Binds the verified recipient - SHA256(bank_code||account_number||normalized_name). */
   recipientHash: Hex;
 }
 
@@ -328,7 +328,7 @@ export interface SpotVenue {
 export interface FxVenue {
   readonly id: string;
   rateUsdNgn(): Promise<PriceTick>;
-  /** Optional — NDF liquidity is thin at retail size (DESIGN §9.3). */
+  /** Optional - NDF liquidity is thin at retail size (DESIGN §9.3). */
   openNdf?(notionalUsd: UsdCents, tenorDays: number): Promise<VenueOrder>;
   health(): Promise<VenueHealth>;
 }
@@ -352,7 +352,7 @@ export class InsufficientFloat extends Error {
 }
 
 /* ------------------------------------------------------------------ *
- * Facade — composes the engine and exposes the order-lifecycle hooks
+ * Facade - composes the engine and exposes the order-lifecycle hooks
  * ------------------------------------------------------------------ */
 
 export interface PricingHedgingConfig {
