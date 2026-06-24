@@ -1,6 +1,7 @@
 # Bitcoin → Naira Fiat Payout Service — Design Draft
 
 **Status:** Draft v0.1
+
 **Date:** 2026-06-24
 
 ---

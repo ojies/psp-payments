@@ -5,7 +5,7 @@ currency (naira at launch) to a bank account. BTC is locked in a programmable **
 escrow contract** and released to the service **only after** the fiat payout is provably
 settled; otherwise the sender reclaims it via a self-custodial timelock.
 
-## How it works (one paragraph)
+## How it works
 
 Alice locks BTC into a Taproot **UTXO/VTXO** (on-chain UTXO, or off-chain VTXO that exits
 to the same script) governed by a deterministic **WASM escrow contract**. The escrow is a
